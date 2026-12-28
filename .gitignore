@@ -1,0 +1,29 @@
+# Системные файлы
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Редакторы и локальные настройки
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Локальные папки инструментов
+.cursor/
+.claude/
+
+# Секреты и окружение
+.env
+.env.*
+*.pem
+*.key
+
+# Временные и служебные файлы
+*.log
+*.tmp
+*.bak
+.cache/
+dist/
+node_modules/

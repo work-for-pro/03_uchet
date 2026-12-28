@@ -1,0 +1,178 @@
+const STORAGE_KEY = "family-budget-records";
+
+const form = document.getElementById("entry-form");
+const dateInput = document.getElementById("date");
+const categoryInput = document.getElementById("category");
+const amountInput = document.getElementById("amount");
+const typeInput = document.getElementById("type");
+const messageEl = document.getElementById("form-message");
+const recordsBody = document.getElementById("records");
+const emptyList = document.getElementById("empty-list");
+const recordsWrap = document.getElementById("records-wrap");
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveRecords(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function showMessage(text) {
+  messageEl.hidden = false;
+  messageEl.textContent = text;
+}
+
+function clearMessage() {
+  messageEl.hidden = true;
+  messageEl.textContent = "";
+}
+
+function parseAmount(value) {
+  const normalized = String(value).trim().replace(",", ".");
+  if (!normalized) {
+    return { ok: false, reason: "missing" };
+  }
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(normalized)) {
+    return { ok: false, reason: "invalid" };
+  }
+  const amount = Number(normalized);
+  if (!Number.isFinite(amount)) {
+    return { ok: false, reason: "invalid" };
+  }
+  if (amount <= 0) {
+    return { ok: false, reason: "not-positive" };
+  }
+  return { ok: true, amount };
+}
+
+function isValidIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
+function formatDate(isoDate) {
+  const [year, month, day] = String(isoDate).split("-");
+  if (!year || !month || !day) {
+    return isoDate;
+  }
+  return `${day}.${month}.${year}`;
+}
+
+function validateForm() {
+  const date = dateInput.value.trim();
+  const category = categoryInput.value;
+  const type = typeInput.value;
+  const amountResult = parseAmount(amountInput.value);
+
+  if (!date) {
+    return "Укажите дату.";
+  }
+  if (!isValidIsoDate(date)) {
+    return "Укажите корректную дату.";
+  }
+  if (!category) {
+    return "Выберите категорию.";
+  }
+  if (!amountResult.ok) {
+    if (amountResult.reason === "missing") {
+      return "Укажите сумму.";
+    }
+    if (amountResult.reason === "not-positive") {
+      return "Сумма должна быть числом больше нуля.";
+    }
+    return "Сумма должна быть числом.";
+  }
+  if (!type) {
+    return "Выберите тип: доход или расход.";
+  }
+  if (type !== "доход" && type !== "расход") {
+    return "Тип должен быть «доход» или «расход».";
+  }
+  return null;
+}
+
+function formatAmount(amount) {
+  return Number(amount).toLocaleString("ru-RU", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+function renderRecords(records) {
+  recordsBody.replaceChildren();
+
+  if (records.length === 0) {
+    emptyList.hidden = false;
+    recordsWrap.hidden = true;
+    return;
+  }
+
+  emptyList.hidden = true;
+  recordsWrap.hidden = false;
+
+  for (const record of records) {
+    const row = document.createElement("tr");
+
+    const dateCell = document.createElement("td");
+    dateCell.textContent = formatDate(record.date);
+
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = record.category;
+
+    const amountCell = document.createElement("td");
+    amountCell.textContent = formatAmount(record.amount);
+
+    const typeCell = document.createElement("td");
+    typeCell.textContent = record.type;
+    typeCell.className = record.type === "доход" ? "type-income" : "type-expense";
+
+    row.append(dateCell, categoryCell, amountCell, typeCell);
+    recordsBody.append(row);
+  }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+
+  const error = validateForm();
+  if (error) {
+    showMessage(error);
+    return;
+  }
+
+  const amountResult = parseAmount(amountInput.value);
+  const record = {
+    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    date: dateInput.value.trim(),
+    category: categoryInput.value,
+    amount: amountResult.amount,
+    type: typeInput.value,
+  };
+
+  const records = loadRecords();
+  records.push(record);
+  saveRecords(records);
+  renderRecords(records);
+  clearMessage();
+  form.reset();
+});
+
+renderRecords(loadRecords());
