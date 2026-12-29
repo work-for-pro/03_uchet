@@ -14,6 +14,7 @@ const messageEl = document.getElementById("form-message");
 const recordsBody = document.getElementById("records");
 const emptyList = document.getElementById("empty-list");
 const recordsWrap = document.getElementById("records-wrap");
+const searchInput = document.getElementById("search");
 
 function createRecordId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -179,11 +180,42 @@ function formatAmount(amount) {
   });
 }
 
+function recordSearchText(record) {
+  return [
+    record.date,
+    formatDate(record.date),
+    record.category,
+    String(record.amount),
+    formatAmount(record.amount),
+    record.type,
+    formatType(record.type),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+function filterRecords(records) {
+  const query = searchInput.value.trim().toLowerCase();
+  if (!query) {
+    return records;
+  }
+  return records.filter((record) => recordSearchText(record).includes(query));
+}
+
 function renderRecords(records) {
+  const visibleRecords = filterRecords(records);
   recordsBody.replaceChildren();
 
   if (records.length === 0) {
     emptyList.hidden = false;
+    emptyList.textContent = "Пока нет записей.";
+    recordsWrap.hidden = true;
+    return;
+  }
+
+  if (visibleRecords.length === 0) {
+    emptyList.hidden = false;
+    emptyList.textContent = "Ничего не найдено.";
     recordsWrap.hidden = true;
     return;
   }
@@ -191,7 +223,7 @@ function renderRecords(records) {
   emptyList.hidden = true;
   recordsWrap.hidden = false;
 
-  for (const record of records) {
+  for (const record of visibleRecords) {
     const row = document.createElement("tr");
 
     const dateCell = document.createElement("td");
@@ -262,6 +294,10 @@ form.addEventListener("submit", (event) => {
 typeInput.addEventListener("change", () => {
   categoryInput.value = "";
   fillCategoryOptions(typeInput.value);
+});
+
+searchInput.addEventListener("input", () => {
+  renderRecords(loadRecords());
 });
 
 fillCategoryOptions(typeInput.value);
