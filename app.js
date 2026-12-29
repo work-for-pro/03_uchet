@@ -1,5 +1,10 @@
 const STORAGE_KEY = "family-budget-records";
 
+const CATEGORIES = {
+  доход: ["Зарплата", "Премия", "Другой доход"],
+  расход: ["Продукты", "Жильё", "Транспорт", "Здоровье", "Образование", "Развлечения", "Прочее"],
+};
+
 const form = document.getElementById("entry-form");
 const dateInput = document.getElementById("date");
 const categoryInput = document.getElementById("category");
@@ -76,6 +81,43 @@ function formatDate(isoDate) {
   return `${day}.${month}.${year}`;
 }
 
+function categoriesForType(type) {
+  return CATEGORIES[type] || [];
+}
+
+function fillCategoryOptions(type) {
+  const selected = categoryInput.value;
+  categoryInput.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "— не выбрана —";
+  categoryInput.append(placeholder);
+
+  for (const category of categoriesForType(type)) {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    categoryInput.append(option);
+  }
+
+  if (categoriesForType(type).includes(selected)) {
+    categoryInput.value = selected;
+  } else {
+    categoryInput.value = "";
+  }
+}
+
+function formatType(type) {
+  if (type === "доход") {
+    return "Доход";
+  }
+  if (type === "расход") {
+    return "Расход";
+  }
+  return type;
+}
+
 function validateForm() {
   const date = dateInput.value.trim();
   const category = categoryInput.value;
@@ -88,8 +130,17 @@ function validateForm() {
   if (!isValidIsoDate(date)) {
     return "Укажите корректную дату.";
   }
+  if (!type) {
+    return "Выберите Доход или Расход.";
+  }
+  if (type !== "доход" && type !== "расход") {
+    return "Нужно выбрать Доход или Расход.";
+  }
   if (!category) {
     return "Выберите категорию.";
+  }
+  if (!categoriesForType(type).includes(category)) {
+    return "Категория не подходит к выбранному Доход/Расход.";
   }
   if (!amountResult.ok) {
     if (amountResult.reason === "missing") {
@@ -99,12 +150,6 @@ function validateForm() {
       return "Сумма должна быть числом больше нуля.";
     }
     return "Сумма должна быть числом.";
-  }
-  if (!type) {
-    return "Выберите тип: доход или расход.";
-  }
-  if (type !== "доход" && type !== "расход") {
-    return "Тип должен быть «доход» или «расход».";
   }
   return null;
 }
@@ -141,7 +186,7 @@ function renderRecords(records) {
     amountCell.textContent = formatAmount(record.amount);
 
     const typeCell = document.createElement("td");
-    typeCell.textContent = record.type;
+    typeCell.textContent = formatType(record.type);
     typeCell.className = record.type === "доход" ? "type-income" : "type-expense";
 
     row.append(dateCell, categoryCell, amountCell, typeCell);
@@ -173,6 +218,13 @@ form.addEventListener("submit", (event) => {
   renderRecords(records);
   clearMessage();
   form.reset();
+  fillCategoryOptions("");
 });
 
+typeInput.addEventListener("change", () => {
+  categoryInput.value = "";
+  fillCategoryOptions(typeInput.value);
+});
+
+fillCategoryOptions(typeInput.value);
 renderRecords(loadRecords());
