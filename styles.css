@@ -99,6 +99,32 @@ select {
   color: var(--ink);
 }
 
+.date-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  position: relative;
+}
+
+.date-picker-button {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+.date-picker-button:hover {
+  background: #f3f7f4;
+}
+
+.date-field input[type="date"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 button {
   justify-self: start;
   border: 0;
@@ -177,5 +203,9 @@ th {
   .header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .date-field {
+    grid-template-columns: 1fr;
   }
 }

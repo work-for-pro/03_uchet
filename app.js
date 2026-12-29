@@ -7,6 +7,8 @@ const CATEGORIES = {
 
 const form = document.getElementById("entry-form");
 const dateInput = document.getElementById("date");
+const datePicker = document.getElementById("date-picker");
+const datePickerButton = document.getElementById("date-picker-button");
 const categoryInput = document.getElementById("category");
 const amountInput = document.getElementById("amount");
 const typeInput = document.getElementById("type");
@@ -100,30 +102,80 @@ function formatDate(isoDate) {
   return `${day}.${month}.${year}`;
 }
 
+function parseDisplayDate(value) {
+  const match = String(value).trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!match) {
+    return null;
+  }
+  const isoDate = `${match[3]}-${match[2]}-${match[1]}`;
+  return isValidIsoDate(isoDate) ? isoDate : null;
+}
+
+function readFormIsoDate() {
+  const raw = dateInput.value.trim();
+  if (!raw) {
+    return todayIsoDate();
+  }
+  const displayDate = parseDisplayDate(raw);
+  if (displayDate) {
+    return displayDate;
+  }
+  if (isValidIsoDate(raw)) {
+    return raw;
+  }
+  return null;
+}
+
+function todayIsoDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function setDefaultDate() {
+  const today = todayIsoDate();
+  dateInput.value = formatDate(today);
+  datePicker.value = today;
+}
+
+function defaultCategoryForType(type) {
+  if (type === "доход") {
+    return "Зарплата";
+  }
+  if (type === "расход") {
+    return "Продукты";
+  }
+  return "";
+}
+
+function setDefaultTypeAndCategory() {
+  typeInput.value = "расход";
+  fillCategoryOptions("расход");
+  categoryInput.value = defaultCategoryForType("расход");
+}
+
 function categoriesForType(type) {
   return CATEGORIES[type] || [];
 }
 
 function fillCategoryOptions(type) {
   const selected = categoryInput.value;
+  const categories = categoriesForType(type);
   categoryInput.replaceChildren();
 
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "— не выбрана —";
-  categoryInput.append(placeholder);
-
-  for (const category of categoriesForType(type)) {
+  for (const category of categories) {
     const option = document.createElement("option");
     option.value = category;
     option.textContent = category;
     categoryInput.append(option);
   }
 
-  if (categoriesForType(type).includes(selected)) {
+  if (categories.includes(selected)) {
     categoryInput.value = selected;
   } else {
-    categoryInput.value = "";
+    categoryInput.value = defaultCategoryForType(type);
   }
 }
 
@@ -138,16 +190,12 @@ function formatType(type) {
 }
 
 function validateForm() {
-  const date = dateInput.value.trim();
   const category = categoryInput.value;
   const type = typeInput.value;
   const amountResult = parseAmount(amountInput.value);
 
-  if (!date) {
-    return "Укажите дату.";
-  }
-  if (!isValidIsoDate(date)) {
-    return "Укажите корректную дату.";
+  if (!readFormIsoDate()) {
+    return "Укажите дату в формате дд.мм.гггг.";
   }
   if (!type) {
     return "Выберите Доход или Расход.";
@@ -267,6 +315,13 @@ function deleteRecord(id) {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
 
+  if (!dateInput.value.trim()) {
+    setDefaultDate();
+  }
+  if (!categoryInput.value) {
+    categoryInput.value = defaultCategoryForType(typeInput.value);
+  }
+
   const error = validateForm();
   if (error) {
     showMessage(error);
@@ -276,29 +331,154 @@ form.addEventListener("submit", (event) => {
   const amountResult = parseAmount(amountInput.value);
   const record = {
     id: createRecordId(),
-    date: dateInput.value.trim(),
+    date: readFormIsoDate(),
     category: categoryInput.value,
     amount: amountResult.amount,
     type: typeInput.value,
   };
 
-  const records = loadRecords();
-  records.push(record);
-  saveRecords(records);
-  renderRecords(records);
+  try {
+    const records = loadRecords();
+    records.push(record);
+    saveRecords(records);
+    searchInput.value = "";
+    renderRecords(records);
+  } catch (saveError) {
+    showMessage("Не удалось сохранить запись в браузере.");
+    return;
+  }
+
   clearMessage();
   form.reset();
-  fillCategoryOptions("");
+  setDefaultTypeAndCategory();
+  setDefaultDate();
 });
 
 typeInput.addEventListener("change", () => {
-  categoryInput.value = "";
   fillCategoryOptions(typeInput.value);
+  categoryInput.value = defaultCategoryForType(typeInput.value);
 });
 
 searchInput.addEventListener("input", () => {
   renderRecords(loadRecords());
 });
 
-fillCategoryOptions(typeInput.value);
+const amountCommaKeys = new Set(["Ю", "ю", ">", "б", "<", "Б", "/", "?"]);
+const amountFractionMaxDigits = 2;
+
+function amountAllowsEditKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return true;
+  }
+  return [
+    "Backspace",
+    "Delete",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "Home",
+    "End",
+    "Tab",
+    "Enter",
+    "Escape",
+  ].includes(event.key);
+}
+
+function amountFractionLength(value) {
+  const commaIndex = value.indexOf(",");
+  if (commaIndex === -1) {
+    return 0;
+  }
+  return value.length - commaIndex - 1;
+}
+
+function amountWouldExceedFraction(value, start, end, text) {
+  const nextValue = `${value.slice(0, start)}${text}${value.slice(end)}`;
+  return amountFractionLength(nextValue) > amountFractionMaxDigits;
+}
+
+function clampAmountFraction(value) {
+  const commaIndex = value.indexOf(",");
+  if (commaIndex === -1) {
+    return value;
+  }
+  const fraction = value.slice(commaIndex + 1);
+  if (fraction.length <= amountFractionMaxDigits) {
+    return value;
+  }
+  return `${value.slice(0, commaIndex + 1)}${fraction.slice(0, amountFractionMaxDigits)}`;
+}
+
+function insertTextAtCursor(input, text) {
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  input.value = `${input.value.slice(0, start)}${text}${input.value.slice(end)}`;
+  const nextPos = start + text.length;
+  input.setSelectionRange(nextPos, nextPos);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+amountInput.addEventListener("keydown", (event) => {
+  if (amountAllowsEditKey(event)) {
+    return;
+  }
+
+  const start = amountInput.selectionStart ?? amountInput.value.length;
+  const end = amountInput.selectionEnd ?? start;
+
+  if (amountCommaKeys.has(event.key)) {
+    if (amountWouldExceedFraction(amountInput.value, start, end, ",")) {
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    insertTextAtCursor(amountInput, ",");
+    return;
+  }
+
+  if (event.key.length === 1 && /^\d$/.test(event.key)) {
+    if (amountWouldExceedFraction(amountInput.value, start, end, event.key)) {
+      event.preventDefault();
+    }
+  }
+});
+
+amountInput.addEventListener("input", () => {
+  let cursor = amountInput.selectionStart;
+  if (amountInput.value.includes(".")) {
+    amountInput.value = amountInput.value.replaceAll(".", ",");
+  }
+  const clamped = clampAmountFraction(amountInput.value);
+  if (clamped !== amountInput.value) {
+    amountInput.value = clamped;
+    if (cursor !== null) {
+      cursor = Math.min(cursor, amountInput.value.length);
+      amountInput.setSelectionRange(cursor, cursor);
+    }
+  }
+});
+
+datePickerButton.addEventListener("click", () => {
+  if (typeof datePicker.showPicker === "function") {
+    datePicker.showPicker();
+  } else {
+    datePicker.focus();
+    datePicker.click();
+  }
+});
+
+datePicker.addEventListener("change", () => {
+  if (datePicker.value) {
+    dateInput.value = formatDate(datePicker.value);
+  }
+});
+
+dateInput.addEventListener("change", () => {
+  const isoDate = parseDisplayDate(dateInput.value);
+  datePicker.value = isoDate || "";
+});
+
+setDefaultTypeAndCategory();
+setDefaultDate();
 renderRecords(loadRecords());

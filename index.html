@@ -18,28 +18,29 @@
       <form id="entry-form" novalidate>
         <div class="field">
           <label for="date">Дата</label>
-          <input type="date" id="date" name="date">
+          <div class="date-field">
+            <input type="text" id="date" name="date" inputmode="numeric" autocomplete="off" placeholder="дд.мм.гггг" maxlength="10">
+            <button type="button" class="date-picker-button" id="date-picker-button" aria-label="Выбрать дату в календаре">Календарь</button>
+            <input type="date" id="date-picker" tabindex="-1" aria-hidden="true">
+          </div>
         </div>
 
         <div class="field">
           <label for="type">Доход/Расход</label>
           <select id="type" name="type">
-            <option value="">— выберите —</option>
-            <option value="доход">Доход</option>
             <option value="расход">Расход</option>
+            <option value="доход">Доход</option>
           </select>
         </div>
 
         <div class="field">
           <label for="category">Категория</label>
-          <select id="category" name="category">
-            <option value="">— не выбрана —</option>
-          </select>
+          <select id="category" name="category"></select>
         </div>
 
         <div class="field">
           <label for="amount">Сумма</label>
-          <input type="text" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="Например, 1500,50">
+          <input type="text" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="Разделитель копеек , или .">
         </div>
 
         <p class="message" id="form-message" role="alert" hidden></p>
