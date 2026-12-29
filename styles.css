@@ -113,6 +113,17 @@ button:hover {
   background: var(--accent-dark);
 }
 
+.delete-button {
+  background: #fff;
+  color: var(--expense);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+}
+
+.delete-button:hover {
+  background: var(--error-bg);
+}
+
 .message {
   margin: 0;
   padding: 10px 12px;

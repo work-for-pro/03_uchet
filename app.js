@@ -15,6 +15,10 @@ const recordsBody = document.getElementById("records");
 const emptyList = document.getElementById("empty-list");
 const recordsWrap = document.getElementById("records-wrap");
 
+function createRecordId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 function loadRecords() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -22,7 +26,21 @@ function loadRecords() {
       return [];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    let changed = false;
+    for (const record of parsed) {
+      if (!record.id) {
+        record.id = createRecordId();
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveRecords(parsed);
+    }
+    return parsed;
   } catch (error) {
     return [];
   }
@@ -189,9 +207,29 @@ function renderRecords(records) {
     typeCell.textContent = formatType(record.type);
     typeCell.className = record.type === "доход" ? "type-income" : "type-expense";
 
-    row.append(dateCell, categoryCell, amountCell, typeCell);
+    const actionCell = document.createElement("td");
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "delete-button";
+    deleteButton.textContent = "Удалить";
+    deleteButton.addEventListener("click", () => {
+      deleteRecord(record.id);
+    });
+    actionCell.append(deleteButton);
+
+    row.append(dateCell, categoryCell, amountCell, typeCell, actionCell);
     recordsBody.append(row);
   }
+}
+
+function deleteRecord(id) {
+  if (!confirm("Точно удалить?")) {
+    return;
+  }
+
+  const records = loadRecords().filter((record) => record.id !== id);
+  saveRecords(records);
+  renderRecords(records);
 }
 
 form.addEventListener("submit", (event) => {
@@ -205,7 +243,7 @@ form.addEventListener("submit", (event) => {
 
   const amountResult = parseAmount(amountInput.value);
   const record = {
-    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    id: createRecordId(),
     date: dateInput.value.trim(),
     category: categoryInput.value,
     amount: amountResult.amount,
