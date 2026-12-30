@@ -159,6 +159,54 @@ button:hover {
   font-weight: 600;
 }
 
+.month-field {
+  margin-bottom: 16px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.totals div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.totals dt {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#total-income {
+  color: var(--income);
+}
+
+#total-expense {
+  color: var(--expense);
+}
+
+#fill-example {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+
+#fill-example:hover {
+  background: #f3f7f4;
+}
+
 .search-field {
   margin-bottom: 16px;
 }
@@ -206,6 +254,10 @@ th {
   }
 
   .date-field {
+    grid-template-columns: 1fr;
+  }
+
+  .totals {
     grid-template-columns: 1fr;
   }
 }

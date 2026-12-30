@@ -17,6 +17,19 @@ const recordsBody = document.getElementById("records");
 const emptyList = document.getElementById("empty-list");
 const recordsWrap = document.getElementById("records-wrap");
 const searchInput = document.getElementById("search");
+const monthInput = document.getElementById("month");
+const totalIncomeEl = document.getElementById("total-income");
+const totalExpenseEl = document.getElementById("total-expense");
+const totalBalanceEl = document.getElementById("total-balance");
+const fillExampleButton = document.getElementById("fill-example");
+
+const EXAMPLE_RECORDS = [
+  { day: "03", type: "доход", category: "Зарплата", amount: 80000 },
+  { day: "05", type: "расход", category: "Жильё", amount: 25000 },
+  { day: "08", type: "расход", category: "Продукты", amount: 12400.5 },
+  { day: "12", type: "расход", category: "Транспорт", amount: 3200 },
+  { day: "18", type: "доход", category: "Другой доход", amount: 1500 },
+];
 
 function createRecordId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -228,6 +241,48 @@ function formatAmount(amount) {
   });
 }
 
+function currentMonthValue() {
+  return todayIsoDate().slice(0, 7);
+}
+
+function setDefaultMonth() {
+  monthInput.value = currentMonthValue();
+}
+
+function recordsForSelectedMonth(records) {
+  const month = monthInput.value;
+  if (!month) {
+    return [];
+  }
+  return records.filter((record) => String(record.date).startsWith(`${month}-`));
+}
+
+function renderMonthTotals(records) {
+  let income = 0;
+  let expense = 0;
+
+  for (const record of recordsForSelectedMonth(records)) {
+    const amount = Number(record.amount);
+    if (!Number.isFinite(amount)) {
+      continue;
+    }
+    if (record.type === "доход") {
+      income += amount;
+    } else if (record.type === "расход") {
+      expense += amount;
+    }
+  }
+
+  totalIncomeEl.textContent = formatAmount(income);
+  totalExpenseEl.textContent = formatAmount(expense);
+  totalBalanceEl.textContent = formatAmount(income - expense);
+}
+
+function refreshView(records) {
+  renderRecords(records);
+  renderMonthTotals(records);
+}
+
 function recordSearchText(record) {
   return [
     record.date,
@@ -309,7 +364,7 @@ function deleteRecord(id) {
 
   const records = loadRecords().filter((record) => record.id !== id);
   saveRecords(records);
-  renderRecords(records);
+  refreshView(records);
 }
 
 form.addEventListener("submit", (event) => {
@@ -342,7 +397,7 @@ form.addEventListener("submit", (event) => {
     records.push(record);
     saveRecords(records);
     searchInput.value = "";
-    renderRecords(records);
+    refreshView(records);
   } catch (saveError) {
     showMessage("Не удалось сохранить запись в браузере.");
     return;
@@ -361,6 +416,36 @@ typeInput.addEventListener("change", () => {
 
 searchInput.addEventListener("input", () => {
   renderRecords(loadRecords());
+});
+
+monthInput.addEventListener("change", () => {
+  renderMonthTotals(loadRecords());
+});
+
+fillExampleButton.addEventListener("click", () => {
+  const month = monthInput.value || currentMonthValue();
+  if (!monthInput.value) {
+    monthInput.value = month;
+  }
+
+  const records = loadRecords();
+  for (const example of EXAMPLE_RECORDS) {
+    records.push({
+      id: createRecordId(),
+      date: `${month}-${example.day}`,
+      category: example.category,
+      amount: example.amount,
+      type: example.type,
+    });
+  }
+
+  try {
+    saveRecords(records);
+    searchInput.value = "";
+    refreshView(records);
+  } catch (saveError) {
+    showMessage("Не удалось сохранить запись в браузере.");
+  }
 });
 
 const amountCommaKeys = new Set(["Ю", "ю", ">", "б", "<", "Б", "/", "?"]);
@@ -481,4 +566,5 @@ dateInput.addEventListener("change", () => {
 
 setDefaultTypeAndCategory();
 setDefaultDate();
-renderRecords(loadRecords());
+setDefaultMonth();
+refreshView(loadRecords());
