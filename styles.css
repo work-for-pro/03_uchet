@@ -99,6 +99,11 @@ select {
   color: var(--ink);
 }
 
+#amount::placeholder {
+  color: #b7b1a6;
+  opacity: 1;
+}
+
 .date-field {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -139,11 +144,84 @@ button:hover {
   background: var(--accent-dark);
 }
 
+button:disabled {
+  background: #c5c0b6;
+  color: #fff;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+button:disabled:hover {
+  background: #c5c0b6;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 28px;
+}
+
+.submit-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.submit-wrap.is-disabled {
+  cursor: not-allowed;
+}
+
+.submit-hint {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 2;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #1f2a24;
+  color: #fff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.submit-wrap.is-disabled:hover .submit-hint {
+  display: block;
+}
+
+#cancel-edit {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+
+#cancel-edit:hover {
+  background: #f3f7f4;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.edit-button,
 .delete-button {
   background: #fff;
-  color: var(--expense);
   border: 1px solid var(--line);
   padding: 6px 10px;
+}
+
+.edit-button {
+  color: var(--accent);
+}
+
+.edit-button:hover {
+  background: #f3f7f4;
+}
+
+.delete-button {
+  color: var(--expense);
 }
 
 .delete-button:hover {
@@ -209,6 +287,19 @@ button:hover {
 
 .search-field {
   margin-bottom: 16px;
+}
+
+.search-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.search-all input {
+  width: auto;
+  margin: 0;
 }
 
 .empty {

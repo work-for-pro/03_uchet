@@ -17,7 +17,13 @@ const recordsBody = document.getElementById("records");
 const emptyList = document.getElementById("empty-list");
 const recordsWrap = document.getElementById("records-wrap");
 const searchInput = document.getElementById("search");
+const searchAllInput = document.getElementById("search-all");
 const monthInput = document.getElementById("month");
+const formTitle = document.getElementById("form-title");
+const submitButton = document.getElementById("submit-button");
+const submitWrap = document.getElementById("submit-wrap");
+const cancelEditButton = document.getElementById("cancel-edit");
+let editingId = null;
 const totalIncomeEl = document.getElementById("total-income");
 const totalExpenseEl = document.getElementById("total-expense");
 const totalBalanceEl = document.getElementById("total-balance");
@@ -236,9 +242,53 @@ function validateForm() {
 
 function formatAmount(amount) {
   return Number(amount).toLocaleString("ru-RU", {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function formatAmountForInput(amount) {
+  return Number(amount).toFixed(2).replace(".", ",");
+}
+
+function updateSubmitButtonState() {
+  const amountEmpty = amountInput.value.trim() === "";
+  submitButton.disabled = amountEmpty;
+  submitWrap.classList.toggle("is-disabled", amountEmpty);
+}
+
+function resetFormToDefaults() {
+  form.reset();
+  setDefaultTypeAndCategory();
+  setDefaultDate();
+  updateSubmitButtonState();
+}
+
+function stopEditing() {
+  editingId = null;
+  formTitle.textContent = "Новая запись";
+  submitButton.textContent = "Добавить запись";
+  cancelEditButton.hidden = true;
+  clearMessage();
+  resetFormToDefaults();
+}
+
+function startEdit(record) {
+  editingId = record.id;
+  formTitle.textContent = "Изменить запись";
+  submitButton.textContent = "Сохранить";
+  cancelEditButton.hidden = false;
+  clearMessage();
+
+  dateInput.value = formatDate(record.date);
+  datePicker.value = record.date;
+  typeInput.value = record.type;
+  fillCategoryOptions(record.type);
+  categoryInput.value = record.category;
+  amountInput.value = formatAmountForInput(record.amount);
+  updateSubmitButtonState();
+  amountInput.focus();
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function currentMonthValue() {
@@ -297,12 +347,21 @@ function recordSearchText(record) {
     .toLowerCase();
 }
 
-function filterRecords(records) {
-  const query = searchInput.value.trim().toLowerCase();
-  if (!query) {
+function recordsForList(records) {
+  const query = searchInput.value.trim();
+  if (searchAllInput.checked && query) {
     return records;
   }
-  return records.filter((record) => recordSearchText(record).includes(query));
+  return recordsForSelectedMonth(records);
+}
+
+function filterRecords(records) {
+  const scopedRecords = recordsForList(records);
+  const query = searchInput.value.trim().toLowerCase();
+  if (!query) {
+    return scopedRecords;
+  }
+  return scopedRecords.filter((record) => recordSearchText(record).includes(query));
 }
 
 function renderRecords(records) {
@@ -318,7 +377,9 @@ function renderRecords(records) {
 
   if (visibleRecords.length === 0) {
     emptyList.hidden = false;
-    emptyList.textContent = "Ничего не найдено.";
+    emptyList.textContent = searchInput.value.trim()
+      ? "Ничего не найдено."
+      : "В этом месяце нет записей.";
     recordsWrap.hidden = true;
     return;
   }
@@ -343,6 +404,17 @@ function renderRecords(records) {
     typeCell.className = record.type === "доход" ? "type-income" : "type-expense";
 
     const actionCell = document.createElement("td");
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "edit-button";
+    editButton.textContent = "Изменить";
+    editButton.addEventListener("click", () => {
+      startEdit(record);
+    });
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "delete-button";
@@ -350,7 +422,9 @@ function renderRecords(records) {
     deleteButton.addEventListener("click", () => {
       deleteRecord(record.id);
     });
-    actionCell.append(deleteButton);
+
+    actions.append(editButton, deleteButton);
+    actionCell.append(actions);
 
     row.append(dateCell, categoryCell, amountCell, typeCell, actionCell);
     recordsBody.append(row);
@@ -364,6 +438,9 @@ function deleteRecord(id) {
 
   const records = loadRecords().filter((record) => record.id !== id);
   saveRecords(records);
+  if (editingId === id) {
+    stopEditing();
+  }
   refreshView(records);
 }
 
@@ -385,7 +462,7 @@ form.addEventListener("submit", (event) => {
 
   const amountResult = parseAmount(amountInput.value);
   const record = {
-    id: createRecordId(),
+    id: editingId || createRecordId(),
     date: readFormIsoDate(),
     category: categoryInput.value,
     amount: amountResult.amount,
@@ -394,19 +471,28 @@ form.addEventListener("submit", (event) => {
 
   try {
     const records = loadRecords();
-    records.push(record);
+    if (editingId) {
+      const index = records.findIndex((item) => item.id === editingId);
+      if (index === -1) {
+        showMessage("Запись для изменения не найдена.");
+        stopEditing();
+        refreshView(loadRecords());
+        return;
+      }
+      records[index] = record;
+    } else {
+      records.push(record);
+    }
     saveRecords(records);
     searchInput.value = "";
+    monthInput.value = String(record.date).slice(0, 7);
     refreshView(records);
   } catch (saveError) {
     showMessage("Не удалось сохранить запись в браузере.");
     return;
   }
 
-  clearMessage();
-  form.reset();
-  setDefaultTypeAndCategory();
-  setDefaultDate();
+  stopEditing();
 });
 
 typeInput.addEventListener("change", () => {
@@ -414,12 +500,20 @@ typeInput.addEventListener("change", () => {
   categoryInput.value = defaultCategoryForType(typeInput.value);
 });
 
+cancelEditButton.addEventListener("click", () => {
+  stopEditing();
+});
+
 searchInput.addEventListener("input", () => {
   renderRecords(loadRecords());
 });
 
+searchAllInput.addEventListener("change", () => {
+  renderRecords(loadRecords());
+});
+
 monthInput.addEventListener("change", () => {
-  renderMonthTotals(loadRecords());
+  refreshView(loadRecords());
 });
 
 fillExampleButton.addEventListener("click", () => {
@@ -542,6 +636,7 @@ amountInput.addEventListener("input", () => {
       amountInput.setSelectionRange(cursor, cursor);
     }
   }
+  updateSubmitButtonState();
 });
 
 datePickerButton.addEventListener("click", () => {
@@ -567,4 +662,5 @@ dateInput.addEventListener("change", () => {
 setDefaultTypeAndCategory();
 setDefaultDate();
 setDefaultMonth();
+updateSubmitButtonState();
 refreshView(loadRecords());

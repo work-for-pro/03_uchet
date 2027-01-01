@@ -40,12 +40,18 @@
 
         <div class="field">
           <label for="amount">Сумма</label>
-          <input type="text" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="Разделитель копеек , или .">
+          <input type="text" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="Введите сумму (разделитель копеек точка или запятая).">
         </div>
 
         <p class="message" id="form-message" role="alert" hidden></p>
 
-        <button type="submit">Добавить запись</button>
+        <div class="form-actions">
+          <span class="submit-wrap" id="submit-wrap">
+            <button type="submit" id="submit-button" disabled>Добавить запись</button>
+            <span class="submit-hint" id="submit-hint">Введите сумму</span>
+          </span>
+          <button type="button" id="cancel-edit" hidden>Отмена</button>
+        </div>
       </form>
     </section>
 
@@ -58,15 +64,15 @@
       <dl class="totals" id="month-totals">
         <div>
           <dt>Доходы</dt>
-          <dd id="total-income">0</dd>
+          <dd id="total-income">0,00</dd>
         </div>
         <div>
           <dt>Расходы</dt>
-          <dd id="total-expense">0</dd>
+          <dd id="total-expense">0,00</dd>
         </div>
         <div>
           <dt>Баланс</dt>
-          <dd id="total-balance">0</dd>
+          <dd id="total-balance">0,00</dd>
         </div>
       </dl>
       <button type="button" id="fill-example">Заполнить примером</button>
@@ -77,6 +83,10 @@
       <div class="field search-field">
         <label for="search">Поиск</label>
         <input type="search" id="search" name="search" autocomplete="off" placeholder="Дата, категория, сумма или Доход/Расход">
+        <label class="search-all" for="search-all">
+          <input type="checkbox" id="search-all" name="search-all">
+          искать во всех записях
+        </label>
       </div>
       <p class="empty" id="empty-list">Пока нет записей.</p>
       <div class="table-wrap" id="records-wrap" hidden>
